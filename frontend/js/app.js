@@ -196,6 +196,16 @@
     }
   };
   Object.assign(translations.en, {
+    "Tema e idioma": "Theme and language",
+    "Entrar": "Sign in",
+    "Criar conta": "Create account",
+    "Já tenho uma conta": "I already have an account",
+    "Entrar na sua conta": "Sign in to your account",
+    "Criar sua conta": "Create your account",
+    "Entre para sincronizar seus decks e favoritos.": "Sign in to sync your decks and favorites.",
+    "Crie uma conta para sincronizar seus decks e favoritos.": "Create an account to sync your decks and favorites.",
+    "Usuário": "Username",
+    "Senha": "Password",
     "Não foi possível criar a conta.": "Could not create the account.",
     "Esse nome de usuário já está em uso.": "This username is already in use.",
     "Informe um e-mail válido.": "Enter a valid email address.",
@@ -264,6 +274,16 @@
     "Ex.: Dragões de olhos azuis": "e.g. Blue-Eyes Dragons", "Descrição": "Description", "Descreva seu deck...": "Describe your deck..."
   });
   Object.assign(translations.es, {
+    "Tema e idioma": "Tema e idioma",
+    "Entrar": "Iniciar sesión",
+    "Criar conta": "Crear cuenta",
+    "Já tenho uma conta": "Ya tengo una cuenta",
+    "Entrar na sua conta": "Inicia sesión en tu cuenta",
+    "Criar sua conta": "Crea tu cuenta",
+    "Entre para sincronizar seus decks e favoritos.": "Inicia sesión para sincronizar tus mazos y favoritos.",
+    "Crie uma conta para sincronizar seus decks e favoritos.": "Crea una cuenta para sincronizar tus mazos y favoritos.",
+    "Usuário": "Usuario",
+    "Senha": "Contraseña",
     "Nenhum deck selecionado.": "Ningún mazo seleccionado.",
     "Deck não encontrado.": "Mazo no encontrado.",
     "Não foi possível pesquisar cartas na API.": "No se pudieron buscar cartas.",
@@ -711,10 +731,10 @@
       }
     }
     function updateMode() {
-      if (title) title.textContent = registerMode ? "Criar sua conta" : "Entrar na sua conta";
-      if (description) description.textContent = registerMode ? "Crie uma conta para sincronizar seus decks e favoritos." : "Entre para sincronizar seus decks e favoritos.";
-      if (submit) submit.textContent = registerMode ? "Criar conta" : "Entrar";
-      if (toggle) toggle.textContent = registerMode ? "Já tenho uma conta" : "Criar conta";
+      if (title) title.textContent = translateValue(registerMode ? "Criar sua conta" : "Entrar na sua conta");
+      if (description) description.textContent = translateValue(registerMode ? "Crie uma conta para sincronizar seus decks e favoritos." : "Entre para sincronizar seus decks e favoritos.");
+      if (submit) submit.textContent = translateValue(registerMode ? "Criar conta" : "Entrar");
+      if (toggle) toggle.textContent = translateValue(registerMode ? "Já tenho uma conta" : "Criar conta");
       if (emailRow) emailRow.hidden = !registerMode;
       if (emailInput) emailInput.required = registerMode;
       $("#reset-password-link").hidden = registerMode;
