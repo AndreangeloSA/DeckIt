@@ -111,7 +111,7 @@
     return parseResponse(response);
   }
 
-  const CACHE_PREFIX = "deckit.api.cache.v1:";
+  const CACHE_PREFIX = "deckit.api.cache.v2:";
   const CACHE_TTL = { cards: 24 * 60 * 60 * 1000, user: 5 * 60 * 1000 };
 
   function cacheOwner() {
@@ -220,7 +220,13 @@
   async function editDeck(id, data) { const deck = normalizeDeck(await request(`decks/edit/${encodeURIComponent(id)}/`, { method: "PATCH", body: data })); clearUserCache("decks", "stats"); return deck; }
   async function deleteDeck(id) { const result = await request(`decks/delete/${encodeURIComponent(id)}/`, { method: "DELETE" }); clearUserCache("decks", "stats"); return result; }
   async function searchCards(name, filters = {}, page = 1) {
-    const result = await cachedGet("cards", "cards/search/", { name, ...filters, page }, CACHE_TTL.cards, { noRefresh: true });
+    const language = localStorage.getItem("deckit.local.language");
+    const nameField = language === "en" || language === "es" ? "name" : "name_pt";
+    const params = { ...filters, page };
+    delete params.name;
+    delete params.name_pt;
+    params[nameField] = name;
+    const result = await cachedGet("cards", "cards/search/", params, CACHE_TTL.cards, { noRefresh: true });
     if (Array.isArray(result)) return { results: result.map(normalizeCard), count: result.length, next: null, previous: null };
     const body = result?.results ? result : result?.search_results ? result.search_results : result?.data ? result.data : result?.pagination?.results ? result.pagination : result;
     const cards = Array.isArray(body) ? body : (body?.results || body?.cards || []);

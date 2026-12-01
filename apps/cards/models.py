@@ -12,6 +12,8 @@ class Card(models.Model):
     level = models.IntegerField(null=True)
     race = models.CharField(max_length=50)
     attribute = models.CharField(max_length=50, null =True, default="unknown")
+    name_pt = models.CharField(max_length=100, blank=True, default="")
+    desc_pt = models.TextField(blank=True, default="")
     #image field used only for local storage if necessary
     #image = models.ImageField(upload_to="images/", blank=True)
 

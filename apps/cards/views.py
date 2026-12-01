@@ -62,6 +62,7 @@ class CardSearchView(APIView):
         card_level_min = request.query_params.get("level_min")
         card_level_max = request.query_params.get("level_max")
         deck_section = request.query_params.get("deck_section")
+        card_name_pt = request.query_params.get("name_pt")
 
         #filters cards based on basic parameters
         if card_id:
@@ -76,6 +77,8 @@ class CardSearchView(APIView):
             cards = cards.filter(frameType__iexact=card_frametype)
         if card_name:
             cards = cards.filter(name__icontains=card_name)
+        if card_name_pt:
+            cards = cards.filter(name_pt__icontains=card_name_pt)
 
         #filters based on complex parameters and ranges
         def apply_range(queryset, field, exact=None, minimum=None, maximum=None):

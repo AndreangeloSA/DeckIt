@@ -444,6 +444,15 @@
   const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[character]));
+  // Keep the original API fields intact so changing languages never loses text.
+  function cardName(card) {
+    return (currentLanguage === "pt-BR" && card.name_pt?.trim()) || card.name;
+  }
+
+  function cardDescription(card) {
+    return (currentLanguage === "pt-BR" && card.desc_pt?.trim()) || card.desc || card.description;
+  }
+
   const getCard = id => cards.find(card => card.id === String(id));
   const totalCards = deck => (deck.cards || []).reduce((sum, card) => sum + Number(card.quantity || 0), 0);
   const API = window.DeckItAPI;
@@ -559,7 +568,7 @@
     if (deckCount) deckCount.textContent = String(decks.length);
     if (cardCount) cardCount.textContent = String(apiStats ? apiStats.total_cards_used : decks.reduce((sum, deck) => sum + totalCards(deck), 0));
     const remoteMostUsed = apiStats && apiStats.most_used_card;
-    if (mostUsedField) mostUsedField.textContent = remoteMostUsed ? remoteMostUsed.card__name : (localMostUsed ? localMostUsed.name : "—");
+    if (mostUsedField) mostUsedField.textContent = remoteMostUsed ? cardName({ name: remoteMostUsed.card__name, name_pt: remoteMostUsed.card__name_pt }) : (localMostUsed ? cardName(localMostUsed) : "—");
     if (favoriteCount) favoriteCount.textContent = String(apiMode ? (window.__deckitFavoriteCount || favoriteIds.size) : 0);
   }
 
@@ -567,7 +576,7 @@
     if (!query.trim() && !Object.entries(filters).some(([key, value]) => key !== "deck_section" && String(value).trim())) {
       return { results: [], count: 0, next: null };
     }
-    if (!API) return { results: cards.filter(card => card.name.toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR"))), count: cards.length, next: null };
+    if (!API) return { results: cards.filter(card => cardName(card).toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR"))), count: cards.length, next: null };
     const payload = await API.searchCards(query.trim(), filters, page);
     const results = payload.results || [];
     cards = [...results, ...cards.filter(card => !results.some(remote => remote.id === card.id))];
@@ -900,8 +909,8 @@
     }
     const fields = [['ID', card.id], ['Tipo', card.type], ['Atributo', card.attribute], ['Raça', card.race], ['Nível', card.level], ['ATK', card.atk], ['DEF', card.defense ?? card.def], ['Moldura', card.frameType]];
     dialog.innerHTML = '<button type="button" class="card-preview-close" data-close-preview autofocus aria-label="' + (currentLanguage === 'en' ? 'Close' : 'Fechar') + '">×</button>' +
-      '<div class="card-preview-layout"><div class="card-preview-art"><img alt="' + escapeHtml(card.name) + '" width="421" height="614"><p hidden role="status">' + (currentLanguage === 'en' ? 'Image unavailable.' : 'Imagem indisponível.') + '</p></div>' +
-      '<section class="card-preview-details"><h2 id="card-preview-title">' + escapeHtml(card.name) + '</h2><dl>' + fields.filter(([, value]) => value !== null && value !== undefined && value !== '').map(([label, value]) => '<div><dt>' + escapeHtml(translateValue(label)) + '</dt><dd>' + escapeHtml(String(value)) + '</dd></div>').join('') + '</dl><p class="card-preview-description">' + escapeHtml(card.desc || card.description || (currentLanguage === 'en' ? 'No description available.' : 'Descrição indisponível.')) + '</p></section></div>';
+      '<div class="card-preview-layout"><div class="card-preview-art"><img alt="' + escapeHtml(cardName(card)) + '" width="421" height="614"><p hidden role="status">' + (currentLanguage === 'en' ? 'Image unavailable.' : 'Imagem indisponível.') + '</p></div>' +
+      '<section class="card-preview-details"><h2 id="card-preview-title">' + escapeHtml(cardName(card)) + '</h2><dl>' + fields.filter(([, value]) => value !== null && value !== undefined && value !== '').map(([label, value]) => '<div><dt>' + escapeHtml(translateValue(label)) + '</dt><dd>' + escapeHtml(String(value)) + '</dd></div>').join('') + '</dl><p class="card-preview-description">' + escapeHtml(cardDescription(card) || (currentLanguage === 'en' ? 'No description available.' : 'Descrição indisponível.')) + '</p></section></div>';
     const image = dialog.querySelector('img');
     image.onerror = () => { image.hidden = true; dialog.querySelector('[role="status"]').hidden = false; };
     image.src = card.image_url || card.image;
@@ -922,7 +931,7 @@
 
   function thumbnailButton(card) {
     return '<button type="button" class="card-preview-button thumbnail-trigger" data-preview-card="' + escapeHtml(card.id) +
-      '" aria-haspopup="dialog" aria-label="' + escapeHtml(card.name) + '">' + thumbnailImage(card) + '</button>';
+      '" aria-haspopup="dialog" aria-label="' + escapeHtml(cardName(card)) + '">' + thumbnailImage(card) + '</button>';
   }
 
   function showDeckListStatus(list) {
@@ -1001,7 +1010,7 @@
       : '<button class="favorite-card-button" type="button" data-favorite-card="' + card.id + '" aria-pressed="' + isFavorite + '">' + (isFavorite ? '♥' : '♡') + '</button>';
     const thumbnail = card.small_image_url || card.thumbnail;
     const image = thumbnail ? '<img src="' + escapeHtml(thumbnail) + '" alt="" width="421" height="614" loading="lazy" decoding="async">' : '<span class="card-thumbnail-placeholder" aria-hidden="true">◇</span>';
-    const preview = '<button class="card-preview-button" type="button" data-preview-card="' + escapeHtml(card.id) + '" aria-haspopup="dialog" aria-label="' + escapeHtml(card.name) + '">' + image + thumbnailName(card.name) + '</button>';
+    const preview = '<button class="card-preview-button" type="button" data-preview-card="' + escapeHtml(card.id) + '" aria-haspopup="dialog" aria-label="' + escapeHtml(cardName(card)) + '">' + image + thumbnailName(cardName(card)) + '</button>';
     return '<li><figure class="' + (includeAddButton ? 'builder-card' : 'search-card') + '" data-card-id="' + escapeHtml(card.id) + '">' + preview + action + '</figure></li>';
   }
 
@@ -1150,7 +1159,7 @@
         const { id, quantity, section } = item;
         const card = getCard(id);
         if (!card) return "";
-        return '<article class="chosen-card" data-selected-card="' + section + ':' + card.id + '">' + thumbnailButton(card) + '<div><strong>' + thumbnailName(card.name) +
+        return '<article class="chosen-card" data-selected-card="' + section + ':' + card.id + '">' + thumbnailButton(card) + '<div><strong>' + thumbnailName(cardName(card)) +
           '</strong><label>Qtd. <select data-selected-quantity="' + section + ':' + card.id + '">' +
           [1, 2, 3].map(value => '<option value="' + value + '"' + (quantity === value ? " selected" : "") + '>' + value + '</option>').join("") +
           '</select></label><button type="button" data-remove-card="' + section + ':' + card.id + '">Remover</button></div></article>';
@@ -1256,7 +1265,7 @@
         });
         renderChosen();
         clearTimeout(noticeTimer);
-        notice.textContent = translateValue("Carta adicionada com sucesso.") + " " + getCard(id).name;
+        notice.textContent = translateValue("Carta adicionada com sucesso.") + " " + cardName(getCard(id));
         noticeTimer = setTimeout(() => { notice.textContent = ""; }, 3500);
       }
       if (remove) {
@@ -1411,8 +1420,8 @@
         const copiesAcrossSections = (deck.cards || []).filter(entry => String(entry.id) === String(item.id)).reduce((sum, entry) => sum + (Number(entry.quantity) || 0), 0);
         const thumbnail = card.small_image_url || card.thumbnail;
         const fallback = thumbnail ? ' onerror="this.onerror=null;this.src=\'' + escapeHtml(card.image) + '\'"' : '';
-        const art = thumbnail ? '<img src="' + escapeHtml(thumbnail) + '"' + fallback + ' alt="' + escapeHtml(card.name) + '" width="421" height="614" loading="lazy" decoding="async">' : '<span class="card-thumbnail-placeholder" aria-hidden="true">◇</span>';
-        return '<li><figure class="deck-card" data-card-id="' + card.id + '"><button class="card-preview-button" type="button" data-preview-card="' + card.id + '" aria-haspopup="dialog">' + art + thumbnailName(card.name) +
+        const art = thumbnail ? '<img src="' + escapeHtml(thumbnail) + '"' + fallback + ' alt="' + escapeHtml(cardName(card)) + '" width="421" height="614" loading="lazy" decoding="async">' : '<span class="card-thumbnail-placeholder" aria-hidden="true">◇</span>';
+        return '<li><figure class="deck-card" data-card-id="' + card.id + '"><button class="card-preview-button" type="button" data-preview-card="' + card.id + '" aria-haspopup="dialog">' + art + thumbnailName(cardName(card)) +
           '</button><div class="card-quantity" aria-label="Quantidade: ' + quantity + '"><button type="button" data-action="decrease" aria-label="Remover uma cópia">−</button>' +
           '<output data-quantity>' + quantity + '</output><button type="button" data-action="increase" aria-label="Adicionar uma cópia"' + (copiesAcrossSections >= 3 ? ' disabled title="Limite de 3 cópias atingido"' : '') + '>+</button></div></figure></li>';
       }).join("") || '<li class="empty-decks">Este deck ainda não tem cartas.</li>';

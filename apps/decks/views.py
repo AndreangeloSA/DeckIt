@@ -333,7 +333,7 @@ class CardUsageStats(APIView):
         most_used_card = (
             CardsOnDeck.objects
             .filter(deck__user=request.user)
-            .values("card_id", "card__name")
+            .values("card_id", "card__name", "card__name_pt")
             .annotate(total=Sum("card_quantity"))
             .order_by("-total", "card_id")
             .first()
