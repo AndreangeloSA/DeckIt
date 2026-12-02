@@ -34,11 +34,11 @@
  .stat-label { font-size: 13px; }
  .account-details { padding-inline: 20px; }
 }
-.account-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.account-stats .stat-card { width: 100%; min-width: 0; aspect-ratio: 1; height: auto; padding: 6px 4px; align-content: center; justify-self: stretch; }
+.account-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto; gap: 4px 8px; }
+.account-stats .stat-card { width: 100%; min-width: 0; aspect-ratio: 1; height: auto; padding: 6px 4px; grid-row: span 2; grid-template-rows: subgrid; align-items: center; justify-self: stretch; }
 .stat-card .stat-value { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.stat-card .stat-value.stat-text { font-size: clamp(9px, 2.5vw, 13px); }
-.stat-card .stat-label { max-width: 100%; font-size: clamp(8px, 2vw, 11px); line-height: 1.2; }
+.stat-card .stat-value.stat-text { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.3; font-size: clamp(9px, 2.5vw, 13px); }
+.stat-card .stat-label { align-self: start; max-width: 100%; font-size: clamp(8px, 2vw, 11px); line-height: 1.2; }
 .auth-panel { max-width: 520px; padding: 22px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
 .auth-panel[hidden], #account-content[hidden] { display: none; }
 .auth-panel h2 { margin: 0; font-size: 21px; }

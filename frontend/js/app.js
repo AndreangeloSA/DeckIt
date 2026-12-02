@@ -196,6 +196,8 @@
     }
   };
   Object.assign(translations.en, {
+    "Principal": "Main", "Adicional": "Side",
+    "Nenhuma carta adicionada à seção {section}.": "No cards added to the {section} section.",
     "Tema e idioma": "Theme and language",
     "Entrar": "Sign in",
     "Criar conta": "Create account",
@@ -274,6 +276,8 @@
     "Ex.: Dragões de olhos azuis": "e.g. Blue-Eyes Dragons", "Descrição": "Description", "Descreva seu deck...": "Describe your deck..."
   });
   Object.assign(translations.es, {
+    "Principal": "Principal", "Adicional": "Banquillo",
+    "Nenhuma carta adicionada à seção {section}.": "No hay cartas añadidas a la sección {section}.",
     "Tema e idioma": "Tema e idioma",
     "Entrar": "Iniciar sesión",
     "Criar conta": "Crear cuenta",
@@ -445,6 +449,11 @@
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[character]));
   // Keep the original API fields intact so changing languages never loses text.
+  function emptySectionMessage(section) {
+    const label = { main: "Principal", extra: "Extra", side: "Adicional" }[section];
+    return translateValue("Nenhuma carta adicionada à seção {section}.").replace("{section}", translateValue(label));
+  }
+
   function cardName(card) {
     return (currentLanguage === "pt-BR" && card.name_pt?.trim()) || card.name;
   }
@@ -1163,7 +1172,7 @@
           '</strong><label>Qtd. <select data-selected-quantity="' + section + ':' + card.id + '">' +
           [1, 2, 3].map(value => '<option value="' + value + '"' + (quantity === value ? " selected" : "") + '>' + value + '</option>').join("") +
           '</select></label><button type="button" data-remove-card="' + section + ':' + card.id + '">Remover</button></div></article>';
-      }).join("") : '<p>Nenhuma carta adicionada à seção ' + translateValue(activeSection === "main" ? "Main" : activeSection === "extra" ? "Extra" : "Side") + '.</p>';
+      }).join("") : '<p>' + escapeHtml(emptySectionMessage(activeSection)) + '</p>';
       const saveLabel = editing ? "Salvar alterações" : "Criar deck";
       chosen.innerHTML = '<div class="chosen-card-items">' + cardsMarkup + '</div><div class="deck-grid-actions"><a href="decks.html">Cancelar</a><button id="save-deck-button" type="submit">' + saveLabel + '</button></div>';
       applyLanguage();
@@ -1417,14 +1426,12 @@
         const card = getCard(item.id);
         if (!card) return "";
         const quantity = Math.max(1, Number(item.quantity) || 1);
-        const copiesAcrossSections = (deck.cards || []).filter(entry => String(entry.id) === String(item.id)).reduce((sum, entry) => sum + (Number(entry.quantity) || 0), 0);
         const thumbnail = card.small_image_url || card.thumbnail;
         const fallback = thumbnail ? ' onerror="this.onerror=null;this.src=\'' + escapeHtml(card.image) + '\'"' : '';
         const art = thumbnail ? '<img src="' + escapeHtml(thumbnail) + '"' + fallback + ' alt="' + escapeHtml(cardName(card)) + '" width="421" height="614" loading="lazy" decoding="async">' : '<span class="card-thumbnail-placeholder" aria-hidden="true">◇</span>';
         return '<li><figure class="deck-card" data-card-id="' + card.id + '"><button class="card-preview-button" type="button" data-preview-card="' + card.id + '" aria-haspopup="dialog">' + art + thumbnailName(cardName(card)) +
-          '</button><div class="card-quantity" aria-label="Quantidade: ' + quantity + '"><button type="button" data-action="decrease" aria-label="Remover uma cópia">−</button>' +
-          '<output data-quantity>' + quantity + '</output><button type="button" data-action="increase" aria-label="Adicionar uma cópia"' + (copiesAcrossSections >= 3 ? ' disabled title="Limite de 3 cópias atingido"' : '') + '>+</button></div></figure></li>';
-      }).join("") || '<li class="empty-decks">Este deck ainda não tem cartas.</li>';
+          '</button><div class="card-quantity" aria-label="Quantidade: ' + quantity + '"><output data-quantity>' + quantity + '</output></div></figure></li>';
+      }).join("") || '<li class="empty-decks">' + escapeHtml(emptySectionMessage(activeDeckSection)) + '</li>';
       applyLanguage();
     }
     ready = true;
@@ -1432,33 +1439,6 @@
     if (addButton) addButton.disabled = false;
     if (deleteButton) deleteButton.disabled = false;
 
-    list.onclick = async event => {
-      const button = event.target.closest("[data-action]");
-      if (!button) return;
-      const item = button.closest("[data-card-id]");
-      const cardId = item && item.getAttribute("data-card-id");
-      const entry = deck.cards.find(card => String(card.id) === cardId);
-      if (!entry) return;
-      const copiesAcrossSections = deck.cards.filter(card => String(card.id) === cardId).reduce((sum, card) => sum + (Number(card.quantity) || 0), 0);
-      if (button.dataset.action === "increase" && copiesAcrossSections >= 3) return;
-      if (apiMode) {
-        setButtonBusy(button, true);
-        try {
-          if (button.dataset.action === "increase") await API.addCard({ deck: deck.id, card: cardId, card_quantity: 1, section: entry.section || "main" });
-          else await API.removeCard({ deck: deck.id, card: cardId, card_quantity: 1, section: entry.section || "main" });
-          await renderDeckPage();
-        } catch (error) { await showNotice(localizedError(error, "Não foi possível atualizar a quantidade.")); setButtonBusy(button, false); }
-        return;
-      }
-      if (button.dataset.action === "increase") entry.quantity = Number(entry.quantity || 0) + 1;
-      if (button.dataset.action === "decrease") {
-        entry.quantity = Number(entry.quantity || 0) - 1;
-        if (entry.quantity <= 0) deck.cards = deck.cards.filter(card => !(String(card.id) === cardId && (card.section || "main") === (entry.section || "main")));
-      }
-      deck.updatedAt = Date.now();
-      await saveDecks();
-      renderDeckPage();
-    };
   }
 
   function initSettings() {
