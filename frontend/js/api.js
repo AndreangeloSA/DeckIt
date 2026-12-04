@@ -25,17 +25,31 @@
     if (event.persisted) checkStoredSession();
   });
 
+  let activeRequests = 0;
+  let preloadTimer = null;
+  let preloadAttemptedFor = null;
+  let cacheGeneration = 0;
+  const pendingGets = new Map();
+
+  function scheduleDeckPreload() {
+    if (preloadTimer !== null) { clearTimeout(preloadTimer); preloadTimer = null; }
+    const owner = session?.user?.username;
+    if (!owner || activeRequests || preloadAttemptedFor === owner) return;
+    preloadTimer = setTimeout(() => {
+      preloadTimer = null;
+      if (activeRequests || session?.user?.username !== owner) return;
+      preloadAttemptedFor = owner;
+      // Optional warm-up: failures must not interrupt the current screen.
+      void listDecks().catch(() => {});
+    }, 1000);
+  }
+
   let wakeUpPromise = null;
 
   function wakeUpAPI() {
   if (!wakeUpPromise) {
-    wakeUpPromise = fetch(url("health/"))
-      .then(response => {
-        if (!response.ok) {
-          throw new Error("API indisponível");
-        }
-        return true;
-      })
+    wakeUpPromise = request("health/", { noAuth: true, noRefresh: true })
+      .then(() => true)
       .catch(error => {
         console.error("Erro ao conectar à API:", error);
         wakeUpPromise = null;
@@ -47,9 +61,15 @@
   }
 
   function saveSession(next) {
+    if (session?.user?.username !== next?.user?.username) {
+      preloadAttemptedFor = null;
+      cacheGeneration += 1;
+      pendingGets.clear();
+    }
     session = next;
     if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
     else localStorage.removeItem(SESSION_KEY);
+    scheduleDeckPreload();
   }
 
   function url(path, params) {
@@ -90,6 +110,13 @@
   }
 
   async function request(path, options = {}) {
+    activeRequests += 1;
+    scheduleDeckPreload();
+    try { return await performRequest(path, options); }
+    finally { activeRequests -= 1; scheduleDeckPreload(); }
+  }
+
+  async function performRequest(path, options = {}) {
     const settings = { ...options };
     const headers = new Headers(settings.headers || {});
     headers.set("Accept", "application/json");
@@ -140,12 +167,23 @@
     const key = cacheKey(category, path, params);
     const cached = readCache(key, ttl);
     if (cached.hit) return cached.value;
-    const value = await request(path, { ...options, params });
-    try { localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), value })); } catch (_) { /* cache is optional when storage is full */ }
-    return value;
+    if (pendingGets.has(key)) return pendingGets.get(key);
+    const generation = cacheGeneration;
+    const pending = (async () => {
+      const value = await request(path, { ...options, params });
+      if (generation === cacheGeneration) {
+        try { localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), value })); } catch (_) { /* optional cache */ }
+      }
+      return value;
+    })();
+    pendingGets.set(key, pending);
+    try { return await pending; }
+    finally { if (pendingGets.get(key) === pending) pendingGets.delete(key); }
   }
 
   function clearUserCache(...categories) {
+    cacheGeneration += 1;
+    pendingGets.clear();
     const ownerPrefix = `${CACHE_PREFIX}${cacheOwner()}:`;
     const selectedPrefixes = categories.map(category => `${ownerPrefix}${category}:`);
     for (let index = localStorage.length - 1; index >= 0; index -= 1) {
@@ -157,6 +195,8 @@
   }
 
   function clearAllUserCache(owner = cacheOwner()) {
+    cacheGeneration += 1;
+    pendingGets.clear();
     const ownerPrefix = `${CACHE_PREFIX}${owner}:`;
     for (let index = localStorage.length - 1; index >= 0; index -= 1) {
       const key = localStorage.key(index);

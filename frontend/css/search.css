@@ -6,9 +6,7 @@
 .card-search-form input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 8px 0; background: transparent; color: var(--text); font: inherit; }
 .card-search-form input::placeholder { color: var(--muted); }
 .card-search-form > .card-search-submit { min-height: 40px; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 14px; }
-.search-results { display: none; margin-top: 26px; }
-.search-page:has(.card-search-form input:placeholder-shown) .search-results { display: none; }
-.search-page:has(.card-search-form input:not(:placeholder-shown)) .search-results { display: block; }
+.search-results { margin-top: 26px; }
 .results-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .results-heading h2 { margin: 0; font-size: 19px; }
 .results-heading span { color: var(--muted); font-size: 13px; }

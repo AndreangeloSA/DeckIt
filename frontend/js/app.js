@@ -977,18 +977,7 @@
       return;
     }
     const search = ($("#deck-search")?.value || "").trim().toLocaleLowerCase("pt-BR");
-    const sort = $("#deck-sort")?.value || "name";
-    let visible = decks.filter(deck => deck.name.toLocaleLowerCase("pt-BR").includes(search));
-    const recency = deck => {
-      const rawDate = deck.updatedAt || deck.updated_at || deck.createdAt || deck.created_at;
-      const date = typeof rawDate === "number" ? rawDate : Date.parse(rawDate || "");
-      if (Number.isFinite(date)) return date;
-      const id = Number(deck.id);
-      return Number.isFinite(id) ? id : 0;
-    };
-    visible.sort((a, b) => sort === "updated"
-      ? recency(b) - recency(a)
-      : a.name.localeCompare(b.name, "pt-BR"));
+    const visible = decks.filter(deck => deck.name.toLocaleLowerCase("pt-BR").includes(search));
     if (count) count.textContent = decks.length + (decks.length === 1 ? " deck" : " decks");
     list.innerHTML = visible.map(deck => {
       const first = getCard(deck.cards[0] && deck.cards[0].id);
@@ -1505,9 +1494,7 @@
     }
 
     const deckSearch = $("#deck-search");
-    const deckSort = $("#deck-sort");
     if (deckSearch) deckSearch.addEventListener("input", renderDeckList);
-    if (deckSort) deckSort.addEventListener("change", renderDeckList);
 
     const searchForm = $(".card-search-form");
     if (searchForm) {
