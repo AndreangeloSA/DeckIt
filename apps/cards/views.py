@@ -1,3 +1,4 @@
+from django.db.models import Q
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
@@ -78,7 +79,7 @@ class CardSearchView(APIView):
         if card_name:
             cards = cards.filter(name__icontains=card_name)
         if card_name_pt:
-            cards = cards.filter(name_pt__icontains=card_name_pt)
+            cards = cards.filter(Q(name_pt__icontains=card_name_pt) | Q(name__icontains=card_name_pt))
 
         #filters based on complex parameters and ranges
         def apply_range(queryset, field, exact=None, minimum=None, maximum=None):

@@ -44,6 +44,57 @@
     }, 1000);
   }
 
+  let cardPreloadRun = 0;
+  let cancelThumbnail = null;
+  function stopCardPreload() {
+    cardPreloadRun += 1;
+    if (cancelThumbnail) cancelThumbnail();
+  }
+  window.addEventListener("pagehide", stopCardPreload);
+
+  function preloadThumbnail(source) {
+    if (!source) return Promise.resolve();
+    return new Promise(resolve => {
+      const image = new Image();
+      image.fetchPriority = "low";
+      let timeout;
+      const finish = () => {
+        clearTimeout(timeout);
+        image.onload = image.onerror = null;
+        if (cancelThumbnail === cancel) cancelThumbnail = null;
+        resolve();
+      };
+      const cancel = () => { image.removeAttribute("src"); finish(); };
+      cancelThumbnail = cancel;
+      image.onload = image.onerror = finish;
+      timeout = setTimeout(cancel, 15000);
+      image.src = source;
+    });
+  }
+
+  async function preloadDeckCards(decks) {
+    stopCardPreload();
+    const run = cardPreloadRun;
+    const owner = session?.user?.username;
+    const generation = cacheGeneration;
+    if (!owner) return;
+    const valid = () => run === cardPreloadRun && generation === cacheGeneration && session?.user?.username === owner;
+    const ids = [...new Set(decks.flatMap(deck => (deck.cards || []).map(card => String(card.id))))];
+    // One card at a time; foreground API calls always get to start first.
+    for (const id of ids) {
+      do { await new Promise(resolve => setTimeout(resolve, 250)); }
+      while (valid() && activeRequests);
+      if (!valid()) return;
+      try {
+        const card = await cardById(id);
+        if (!valid()) return;
+        while (activeRequests && valid()) await new Promise(resolve => setTimeout(resolve, 250));
+        if (!valid()) return;
+        await preloadThumbnail(card?.thumbnail || card?.small_image_url);
+      } catch (_) { /* A failed card must not prevent warming the remaining cards. */ }
+    }
+  }
+
   let wakeUpPromise = null;
 
   function wakeUpAPI() {
@@ -62,6 +113,7 @@
 
   function saveSession(next) {
     if (session?.user?.username !== next?.user?.username) {
+      stopCardPreload();
       preloadAttemptedFor = null;
       cacheGeneration += 1;
       pendingGets.clear();
@@ -138,7 +190,7 @@
     return parseResponse(response);
   }
 
-  const CACHE_PREFIX = "deckit.api.cache.v2:";
+  const CACHE_PREFIX = "deckit.api.cache.v3:";
   const CACHE_TTL = { cards: 24 * 60 * 60 * 1000, user: 5 * 60 * 1000 };
 
   function cacheOwner() {
@@ -305,7 +357,7 @@
     get session() { return session; },
     get baseUrl() { return base.href; },
     request, login, register, logout, listDecks, getDeck, createDeck, editDeck, deleteDeck,
-    searchCards, cardById, addCard, removeCard, getStats, getFavorites, addFavorite, removeFavorite
+    searchCards, cardById, preloadDeckCards, addCard, removeCard, getStats, getFavorites, addFavorite, removeFavorite
   };
   void wakeUpAPI();
 })();

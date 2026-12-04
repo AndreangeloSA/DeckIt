@@ -548,6 +548,7 @@
     renderHome();
     renderDeckList();
     updateAccountStats();
+    if (loaded && deckListPage) void API.preloadDeckCards(decks);
     return loaded;
   }
 

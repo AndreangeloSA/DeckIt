@@ -52,6 +52,27 @@ class CardSearchTests(APITestCase):
         self.assertEqual(len(data["results"]), 1)
         self.assertEqual(data["results"][0]["name"], self.card.name)
 
+    def test_portuguese_search_accepts_both_names_and_preserves_translation(self):
+        self.card.name_pt = "Mago Negro"
+        self.card.desc_pt = "O mago definitivo."
+        self.card.save()
+        for query in ("mago", "MAGICIAN"):
+            with self.subTest(query=query):
+                response = self.client.get("/api/cards/search/", {"name_pt": query})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.data["count"], 1)
+                card = response.data["results"][0]
+                self.assertEqual(card["name_pt"], "Mago Negro")
+                self.assertEqual(card["desc_pt"], "O mago definitivo.")
+                self.assertEqual(card["name"], "Dark Magician")
+        response = self.client.get("/api/cards/search/", {"name": "Mago"})
+        self.assertEqual(response.data["count"], 0)
+
+    def test_portuguese_search_without_translation_respects_other_filters(self):
+        response = self.client.get("/api/cards/search/", {"name_pt": "Dragon", "atk_min": 2900})
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["id"], self.card2.id)
+
     def test_search_cards_with_no_matches(self):
         response = self.client.get("/api/cards/search/", {"name": "Exodia"})
         data = response.json()
