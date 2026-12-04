@@ -548,7 +548,6 @@
     renderHome();
     renderDeckList();
     updateAccountStats();
-    if (loaded && deckListPage) void API.preloadDeckCards(decks);
     return loaded;
   }
 
@@ -593,15 +592,16 @@
     return payload;
   }
 
-  async function loadDeckCards(deck) {
-    const entries = deck.cards || [];
-    const loaded = await Promise.all(entries.map(async entry => {
-      const current = getCard(entry.id);
-      if (current?.desc !== undefined && (current.small_image_url || current.thumbnail)) return null;
-      return API.cardById(entry.id).catch(() => null);
+  async function loadDeckCards(deck, onCardLoaded = () => {}) {
+    const ids = [...new Set((deck.cards || []).map(entry => String(entry.id)))];
+    await Promise.all(ids.map(async id => {
+      const current = getCard(id);
+      if (current?.desc !== undefined && (current.small_image_url || current.thumbnail)) return;
+      const card = await API.cardById(id).catch(() => null);
+      if (!card) return;
+      cards = [card, ...cards.filter(item => item.id !== card.id)];
+      onCardLoaded(card);
     }));
-    const refreshed = loaded.filter(Boolean);
-    cards = [...refreshed, ...cards.filter(card => !refreshed.some(item => item.id === card.id))];
   }
 
   async function syncDeckCardChanges(deckId, before, after) {
@@ -1386,16 +1386,14 @@
         decks = decks.map(item => item.id === deck.id ? deck : item);
       }
       if (!deck) throw new Error("Deck não encontrado.");
-      if (API) await loadDeckCards(deck);
     } catch (error) {
       list.replaceChildren();
       const message = document.createElement("li");
       message.className = "empty-decks";
       message.textContent = localizedError(error, "Não foi possível carregar este deck.");
       list.append(message);
-      return;
-    } finally {
       $("#deck-loading").hidden = true;
+      return;
     }
     const heading = $(".single-deck-heading h1");
     const total = $(".single-deck-heading > span");
@@ -1407,12 +1405,15 @@
     if (descriptionBox) descriptionBox.hidden = !String(deck.description || "").trim();
     const back = $(".single-deck-page .back-link");
     if (back) back.href = "decks.html";
+    let loadingCards = true;
     function renderSection() {
+      const existing = new Map(Array.from(list.querySelectorAll("li:has([data-card-id])"), node => [node.querySelector("[data-card-id]").dataset.cardId, node]));
       const sectionCards = (deck.cards || []).filter(item => (item.section || "main") === activeDeckSection);
       const sectionCount = sectionCards.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
       const sectionCountOutput = $("#deck-section-count");
       if (sectionCountOutput) sectionCountOutput.textContent = sectionCount + " cartas";
-      list.innerHTML = sectionCards.map(item => {
+      const template = document.createElement("template");
+      template.innerHTML = sectionCards.map(item => {
         const card = getCard(item.id);
         if (!card) return "";
         const quantity = Math.max(1, Number(item.quantity) || 1);
@@ -1421,11 +1422,23 @@
         const art = thumbnail ? '<img src="' + escapeHtml(thumbnail) + '"' + fallback + ' alt="' + escapeHtml(cardName(card)) + '" width="421" height="614" loading="lazy" decoding="async">' : '<span class="card-thumbnail-placeholder" aria-hidden="true">◇</span>';
         return '<li><figure class="deck-card" data-card-id="' + card.id + '"><button class="card-preview-button" type="button" data-preview-card="' + card.id + '" aria-haspopup="dialog">' + art + thumbnailName(cardName(card)) +
           '</button><div class="card-quantity" aria-label="Quantidade: ' + quantity + '"><output data-quantity>' + quantity + '</output></div></figure></li>';
-      }).join("") || '<li class="empty-decks">' + escapeHtml(emptySectionMessage(activeDeckSection)) + '</li>';
+      }).join("") || (loadingCards && sectionCards.length ? "" : '<li class="empty-decks">' + escapeHtml(sectionCards.length ? translateValue("Não foi possível carregar os detalhes da carta.") : emptySectionMessage(activeDeckSection)) + '</li>');
+      for (const node of template.content.querySelectorAll("li:has([data-card-id])")) {
+        const previous = existing.get(node.querySelector("[data-card-id]").dataset.cardId);
+        if (previous) node.replaceWith(previous);
+      }
+      list.replaceChildren(template.content);
       applyLanguage();
     }
     ready = true;
     renderSection();
+    try {
+      if (API) await loadDeckCards(deck, renderSection);
+    } finally {
+      loadingCards = false;
+      $("#deck-loading").hidden = true;
+      renderSection();
+    }
     if (addButton) addButton.disabled = false;
     if (deleteButton) deleteButton.disabled = false;
 
